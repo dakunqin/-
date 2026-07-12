@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>跨品类金融衍生品交易盈亏计算器</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --bg-deep: #020617;
+            --panel: rgba(15, 23, 42, 0.82);
+            --panel-strong: rgba(30, 41, 59, 0.9);
+            --panel-soft: rgba(15, 23, 42, 0.68);
+            --line: rgba(148, 163, 184, 0.18);
+            --line-strong: rgba(56, 189, 248, 0.3);
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --primary: #38bdf8;
+            --primary-soft: rgba(56, 189, 248, 0.16);
+            --success: #4ade80;
+            --success-soft: rgba(74, 222, 128, 0.14);
+            --danger: #f87171;
+            --danger-soft: rgba(248, 113, 113, 0.14);
+            --shadow: 0 24px 80px rgba(2, 6, 23, 0.65);
+            --radius-lg: 28px;
+            --radius-md: 18px;
+            --radius-sm: 14px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            min-height: 100%;
+        }
+
+        body {
+            font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 28%),
+                radial-gradient(circle at top right, rgba(74, 222, 128, 0.1), transparent 22%),
+                linear-gradient(135deg, #020617 0%, #0f172a 42%, #111c32 100%);
+            color: var(--text);
+            padding: 28px;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+            mask-image: radial-gradient(circle at center, black 40%, transparent 90%);
+        }
+
+        .shell {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .app {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 24px;
+            padding: 24px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.72));
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .app::after {
+            content: "";
+            position: absolute;
+            inset: -120px auto auto -80px;
+            width: 260px;
+            height: 260px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.22), transparent 68%);
+            pointer-events: none;
+        }
+
+        .panel {
+            position: relative;
+            border: 1px solid var(--line);
+            border-radius: 24px;
+            background: linear-gradient(180deg, var(--panel), var(--panel-soft));
+            backdrop-filter: blur(12px);
+        }
+
+        .main-panel {
+            padding: 28px;
+        }
+
+        .side-panel {
+            padding: 20px;
+            display: grid;
+            gap: 18px;
+            align-content: start;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border: 1px solid var(--line-strong);
+            border-radius: 999px;
+            background: rgba(8, 47, 73, 0.34);
+            color: #bae6fd;
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .eyebrow::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--primary);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.8);
+        }
+
+        h1 {
+            margin: 18px 0 10px;
+            font-size: clamp(32px, 4vw, 54px);
+            line-height: 1.03;
+            letter-spacing: -0.06em;
+            font-weight: 700;
+        }
+
+        .title-accent {
+            color: var(--primary);
+            text-shadow: 0 0 24px rgba(56, 189, 248, 0.26);
+        }
+
+        .lead {
+            max-width: 720px;
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.75;
+            font-size: 15px;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 18px;
+            align-items: stretch;
+            margin-top: 18px;
+            margin-bottom: 26px;
+        }
+
+        .metric-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+        }
+
+        .metric-card {
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--line);
+            background: rgba(15, 23, 42, 0.65);
+        }
+
+        .metric-label {
+            color: var(--muted);
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .metric-value {
+            display: block;
+            margin-top: 8px;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.04em;
+        }
+
+        .pulse-note {
+            padding: 14px 16px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(56, 189, 248, 0.04));
+            border: 1px solid var(--line-strong);
+            color: #cbd5e1;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .field,
+        .spec-card,
+        .result-card,
+        .guide-card {
+            border-radius: 22px;
+            border: 1px solid var(--line);
+            background: rgba(15, 23, 42, 0.58);
+        }
+
+        .field {
+            padding: 16px;
+        }
+
+        .field.full {
+            grid-column: 1 / -1;
+        }
+
+        .field-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .field-hint {
+            color: #cbd5e1;
+            font-size: 11px;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        select,
+        input[type="number"] {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 16px;
+            background: rgba(2, 6, 23, 0.6);
+            color: var(--text);
+            font-size: 15px;
+            transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+        }
+
+        select:hover,
+        input[type="number"]:hover {
+            border-color: rgba(56, 189, 248, 0.34);
+        }
+
+        select:focus,
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+            transform: translateY(-1px);
+        }
+
+        .toggle {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            padding: 6px;
+            border-radius: 18px;
+            background: rgba(2, 6, 23, 0.56);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+        }
+
+        .toggle-btn {
+            position: relative;
+            padding: 14px 16px;
+            border: 0;
+            border-radius: 14px;
+            background: transparent;
+            color: #cbd5e1;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+        }
+
+        .toggle-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .toggle-btn.active-up {
+            background: linear-gradient(135deg, rgba(74, 222, 128, 0.24), rgba(74, 222, 128, 0.12));
+            color: #dcfce7;
+            box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.28);
+        }
+
+        .toggle-btn.active-down {
+            background: linear-gradient(135deg, rgba(248, 113, 113, 0.24), rgba(248, 113, 113, 0.12));
+            color: #fee2e2;
+            box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.28);
+        }
+
+        .micro-copy {
+            margin-top: 12px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .side-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .side-title {
+            margin: 0;
+            font-size: 18px;
+            letter-spacing: -0.04em;
+        }
+
+        .status-pill {
+            padding: 8px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: rgba(15, 23, 42, 0.72);
+            color: #cbd5e1;
+            font-size: 12px;
+        }
+
+        .spec-card,
+        .guide-card,
+        .result-card {
+            padding: 18px;
+        }
+
+        .spec-grid {
+            display: grid;
+            gap: 10px;
+        }
+
+        .spec-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 12px 0;
+            border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+        }
+
+        .spec-row:last-child {
+            border-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .spec-name {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .spec-value {
+            text-align: right;
+            font-size: 14px;
+            font-weight: 600;
+            color: #f8fafc;
+        }
+
+        .formula {
+            margin-top: 14px;
+            padding: 14px;
+            border-radius: 16px;
+            background: rgba(2, 6, 23, 0.46);
+            color: #cbd5e1;
+            font-size: 13px;
+            line-height: 1.75;
+        }
+
+        .formula code {
+            color: #e0f2fe;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 13px;
+        }
+
+        .result-card {
+            transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+        }
+
+        .result-card.up {
+            border-color: rgba(74, 222, 128, 0.24);
+            box-shadow: inset 0 0 0 1px rgba(74, 222, 128, 0.14), 0 0 40px rgba(74, 222, 128, 0.06);
+        }
+
+        .result-card.down {
+            border-color: rgba(248, 113, 113, 0.24);
+            box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.14), 0 0 40px rgba(248, 113, 113, 0.06);
+        }
+
+        .result-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .result-card.up .result-tag {
+            background: var(--success-soft);
+            color: #bbf7d0;
+        }
+
+        .result-card.down .result-tag {
+            background: var(--danger-soft);
+            color: #fecaca;
+        }
+
+        .result-amount {
+            margin: 14px 0 10px;
+            font-size: clamp(40px, 5vw, 60px);
+            line-height: 1;
+            font-weight: 700;
+            letter-spacing: -0.08em;
+        }
+
+        .result-card.up .result-amount {
+            color: var(--success);
+            text-shadow: 0 0 30px rgba(74, 222, 128, 0.16);
+        }
+
+        .result-card.down .result-amount {
+            color: var(--danger);
+            text-shadow: 0 0 30px rgba(248, 113, 113, 0.16);
+        }
+
+        .result-summary,
+        .guide-card p {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.75;
+            font-size: 14px;
+        }
+
+        .guide-card h3,
+        .spec-card h3,
+        .result-card h3 {
+            margin: 0 0 12px;
+            font-size: 16px;
+            letter-spacing: -0.03em;
+        }
+
+        .guide-card strong {
+            color: #f8fafc;
+        }
+
+        .mini-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .mini-item {
+            padding: 12px 14px;
+            border-radius: 16px;
+            background: rgba(2, 6, 23, 0.46);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .mini-item span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .footer-note {
+            margin-top: 20px;
+            color: #64748b;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        @media (max-width: 980px) {
+            .app {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 720px) {
+            body {
+                padding: 16px;
+            }
+
+            .app,
+            .main-panel,
+            .side-panel {
+                padding: 16px;
+            }
+
+            .form-grid,
+            .metric-strip {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <div class="app">
+            <section class="panel main-panel" aria-label="交易参数设置">
+                <div class="eyebrow">USD 账户基准 / Offline Native SPA</div>
+                <h1>跨品类 <span class="title-accent">盈亏计算器</span></h1>
+                <p class="lead">
+                    把不同衍生品的合约大小、计点位精度与点值差异统一翻译成直观的美元盈亏结果。
+                    适合新手建立“价格波动 x 手数 = 实际价值变化”的交易感觉，也适合做下单前的快速复核。
+                </p>
+
+                <div class="hero-grid">
+                    <div class="metric-strip">
+                        <article class="metric-card">
+                            <span class="metric-label">覆盖大类</span>
+                            <span class="metric-value">6</span>
+                        </article>
+                        <article class="metric-card">
+                            <span class="metric-label">内置品种</span>
+                            <span class="metric-value" id="asset-count">14</span>
+                        </article>
+                        <article class="metric-card">
+                            <span class="metric-label">实时联动</span>
+                            <span class="metric-value">100%</span>
+                        </article>
+                    </div>
+
+                    <div class="pulse-note">
+                        输入手数与点数后无需点击任何按钮，结果区会按方向即时切换为
+                        <strong>绿色看多</strong> 或 <strong>红色看空</strong>。
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="field">
+                        <div class="field-label">
+                            <label for="category">资产类别</label>
+                            <span class="field-hint">切换后自动刷新品种</span>
+                        </div>
+                        <select id="category" aria-label="资产类别"></select>
+                    </div>
+
+                    <div class="field">
+                        <div class="field-label">
+                            <label for="asset">具体品种</label>
+                            <span class="field-hint" id="asset-kind-hint">按点值规则自动说明</span>
+                        </div>
+                        <select id="asset" aria-label="具体品种"></select>
+                    </div>
+
+                    <div class="field">
+                        <div class="field-label">
+                            <label for="lots">交易手数</label>
+                            <span class="field-hint">默认 0.01</span>
+                        </div>
+                        <input id="lots" type="number" min="0" step="0.01" value="0.01" inputmode="decimal" />
+                    </div>
+
+                    <div class="field">
+                        <div class="field-label">
+                            <label for="points">变动点数</label>
+                            <span class="field-hint" id="point-label-hint">默认 10 点</span>
+                        </div>
+                        <input id="points" type="number" min="0" step="1" value="10" inputmode="decimal" />
+                    </div>
+
+                    <div class="field full">
+                        <div class="field-label">
+                            <span>价格方向</span>
+                            <span class="field-hint">方向影响正负号与结果样式</span>
+                        </div>
+                        <div class="toggle" role="group" aria-label="价格方向切换">
+                            <button class="toggle-btn" id="direction-up" type="button">价格上升 / 看多</button>
+                            <button class="toggle-btn" id="direction-down" type="button">价格下降 / 看空</button>
+                        </div>
+                        <div class="micro-copy" id="direction-copy"></div>
+                    </div>
+                </div>
+
+                <div class="footer-note">
+                    注：本工具使用主流零售经纪商常见规格做教学级估算；不同平台的合约参数可能略有差异，实盘前仍应以经纪商合约说明为准。
+                </div>
+            </section>
+
+            <aside class="panel side-panel" aria-label="规格说明与计算结果">
+                <div class="side-header">
+                    <h2 class="side-title">规格牌 / Spec Board</h2>
+                    <div class="status-pill" id="status-pill">实时更新</div>
+                </div>
+
+                <section class="spec-card">
+                    <h3 id="spec-title">当前品种规格</h3>
+                    <div class="spec-grid">
+                        <div class="spec-row">
+                            <div class="spec-name">合约大小</div>
+                            <div class="spec-value" id="spec-contract-size">-</div>
+                        </div>
+                        <div class="spec-row">
+                            <div class="spec-name">最小计点位</div>
+                            <div class="spec-value" id="spec-pip-size">-</div>
+                        </div>
+                        <div class="spec-row">
+                            <div class="spec-name">1 手 1 点价值</div>
+                            <div class="spec-value" id="spec-pip-value">-</div>
+                        </div>
+                        <div class="spec-row">
+                            <div class="spec-name">点数口径</div>
+                            <div class="spec-value" id="spec-pip-label">-</div>
+                        </div>
+                    </div>
+                    <div class="formula" id="formula-box"></div>
+                </section>
+
+                <section class="result-card up" id="result-card">
+                    <div class="result-tag" id="result-tag">UP MOVE</div>
+                    <h3 id="result-title">价格上升对应的美元价值变化</h3>
+                    <div class="result-amount" id="result-amount">+$0.00</div>
+                    <p class="result-summary" id="result-summary"></p>
+                </section>
+
+                <section class="guide-card">
+                    <h3>通俗教学示例</h3>
+                    <p id="example-text"></p>
+                    <div class="mini-list">
+                        <div class="mini-item">
+                            <span>统一公式</span>
+                            <strong id="formula-inline">手数 × 点数 × 1手1点价值</strong>
+                        </div>
+                        <div class="mini-item">
+                            <span>当前结算基准</span>
+                            <strong>USD 账户</strong>
+                        </div>
+                        <div class="mini-item">
+                            <span>USD/JPY 教学参考汇率</span>
+                            <strong id="reference-rate">150.00</strong>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        const REFERENCE_USDJPY = 150;
+
+        const CATEGORY_META = [
+            { id: "forex", label: "Forex / 外汇" },
+            { id: "commodities", label: "Commodities / 大宗商品" },
+            { id: "indices", label: "Indices / 股指 CFD" },
+            { id: "crypto", label: "Crypto / 加密货币" },
+            { id: "bonds", label: "Bonds CFDs / 债券 CFD" },
+            { id: "stocks", label: "Stock CFDs / 股票 CFD" }
+        ];
+
+        const ASSET_DATABASE = {
+            forex: [
+                {
+                    symbol: "EURUSD",
+                    displayName: "EUR/USD (欧美)",
+                    contractSize: "100,000 基础货币",
+                    pipSize: "0.0001",
+                    pipLabel: "Pip",
+                    basePipValue: 10,
+                    valueMode: "fixed_usd",
+                    quoteNote: "标准直盘，1 Pip 为小数点后第 4 位。",
+                    exampleText: "如果 EUR/USD 从 1.1000 变到 1.1001，这就是上涨 1 Pip。1 标准手对应 $10，0.10 手则是 $1。",
+                    calculationHint: "外汇直盘以固定 USD 点值教学演示。"
+                },
+                {
+                    symbol: "GBPUSD",
+                    displayName: "GBP/USD (镑美)",
+                    contractSize: "100,000 基础货币",
+                    pipSize: "0.0001",
+                    pipLabel: "Pip",
+                    basePipValue: 10,
+                    valueMode: "fixed_usd",
+                    quoteNote: "标准直盘，1 Pip 为小数点后第 4 位。",
+                    exampleText: "GBP/USD 从 1.3000 到 1.3005 是 5 Pip。1 手对应 $50，0.01 手对应 $0.50。",
+                    calculationHint: "外汇直盘以固定 USD 点值教学演示。"
+                },
+                {
+                    symbol: "AUDUSD",
+                    displayName: "AUD/USD (澳美)",
+                    contractSize: "100,000 基础货币",
+                    pipSize: "0.0001",
+                    pipLabel: "Pip",
+                    basePipValue: 10,
+                    valueMode: "fixed_usd",
+                    quoteNote: "标准直盘，1 Pip 为小数点后第 4 位。",
+                    exampleText: "AUD/USD 每波动 10 Pip，1 标准手盈亏为 $100；如果只做 0.01 手，则是 $1。",
+                    calculationHint: "外汇直盘以固定 USD 点值教学演示。"
+                },
+                {
+                    symbol: "USDJPY",
+                    displayName: "USD/JPY (美日)",
+                    contractSize: "100,000 美元",
+                    pipSize: "0.01",
+                    pipLabel: "Pip",
+                    basePipValue: 1000,
+                    valueMode: "jpy_to_usd",
+                    quoteNote: "JPY 货币对 1 Pip 为小数点后第 2 位。",
+                    exampleText: "USD/JPY 从 150.00 变到 150.01 是 1 Pip。按参考汇率 150.00 折算，1 标准手约为 $6.67。",
+                    calculationHint: "以 1000 JPY / 当前参考汇率折算为 USD 点值。"
+                }
+            ],
+            commodities: [
+                {
+                    symbol: "XAUUSD",
+                    displayName: "XAU/USD (现货黄金)",
+                    contractSize: "100 盎司",
+                    pipSize: "0.01 美元",
+                    pipLabel: "Tick / Pip",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "黄金 1 点按 $0.01 变动计。",
+                    exampleText: "黄金从 2400.00 涨到 2401.00，等于上涨 100 点。1 标准手盈亏是 $100。",
+                    calculationHint: "金价每波动 $1.00，1 标准手价值变化 $100。"
+                },
+                {
+                    symbol: "XAGUSD",
+                    displayName: "XAG/USD (现货白银)",
+                    contractSize: "5,000 盎司",
+                    pipSize: "0.01 美元",
+                    pipLabel: "Pip",
+                    basePipValue: 50,
+                    valueMode: "fixed_usd",
+                    quoteNote: "白银 1 点按 $0.01 变动计。",
+                    exampleText: "白银只波动 1 美分，1 标准手就对应 $50，说明它的 1 点价值明显高于黄金。",
+                    calculationHint: "白银每波动 $1.00，1 标准手价值变化 $5000。"
+                },
+                {
+                    symbol: "USOIL",
+                    displayName: "USOIL (美国原油)",
+                    contractSize: "1,000 桶",
+                    pipSize: "0.01 美元",
+                    pipLabel: "Pip",
+                    basePipValue: 10,
+                    valueMode: "fixed_usd",
+                    quoteNote: "原油 1 点按 $0.01 变动计。",
+                    exampleText: "油价从 80.00 到 81.00 是 100 点。1 标准手对应 $1000，0.10 手对应 $100。",
+                    calculationHint: "油价每波动 $1.00，1 标准手价值变化 $1000。"
+                }
+            ],
+            indices: [
+                {
+                    symbol: "US30",
+                    displayName: "US30 (道琼斯工业指数)",
+                    contractSize: "1 指数点",
+                    pipSize: "1.0",
+                    pipLabel: "Point",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "股指 CFD 以整数点为主。",
+                    exampleText: "US30 从 40000 上涨到 40010 是 10 点。1 手盈利 $10，5 手盈利 $50。",
+                    calculationHint: "股指类按 1 点 = $1 / lot 的教学标准处理。"
+                },
+                {
+                    symbol: "NAS100",
+                    displayName: "NAS100 (纳斯达克100指数)",
+                    contractSize: "1 指数点",
+                    pipSize: "1.0",
+                    pipLabel: "Point",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "股指 CFD 以整数点为主。",
+                    exampleText: "NAS100 上涨 100 点，1 手就是 $100；如果你只交易 0.10 手，则是 $10。",
+                    calculationHint: "股指类按 1 点 = $1 / lot 的教学标准处理。"
+                },
+                {
+                    symbol: "SPX500",
+                    displayName: "SPX500 (标普500指数)",
+                    contractSize: "1 指数点",
+                    pipSize: "1.0",
+                    pipLabel: "Point",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "股指 CFD 以整数点为主。",
+                    exampleText: "SPX500 每上涨 1 点，1 手就是 $1；上涨 25 点，1 手则对应 $25。",
+                    calculationHint: "股指类按 1 点 = $1 / lot 的教学标准处理。"
+                }
+            ],
+            crypto: [
+                {
+                    symbol: "BTCUSD",
+                    displayName: "BTC/USD (比特币)",
+                    contractSize: "1 Coin",
+                    pipSize: "$1.00",
+                    pipLabel: "Point",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "以 1 美元价格波动记 1 点。",
+                    exampleText: "BTC/USD 从 60000 到 60100 是 100 点。1 标准手就是 $100，0.01 手是 $1。",
+                    calculationHint: "加密货币教学模型中，1 美元变动视作 1 点。"
+                },
+                {
+                    symbol: "ETHUSD",
+                    displayName: "ETH/USD (以太坊)",
+                    contractSize: "1 Coin",
+                    pipSize: "$1.00",
+                    pipLabel: "Point",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "以 1 美元价格波动记 1 点。",
+                    exampleText: "ETH/USD 涨 35 美元等于 35 点。1 标准手盈利 $35，0.20 手盈利 $7。",
+                    calculationHint: "加密货币教学模型中，1 美元变动视作 1 点。"
+                }
+            ],
+            bonds: [
+                {
+                    symbol: "US10Y",
+                    displayName: "US10Y (美国10年期国债 CFD)",
+                    contractSize: "1,000 单位",
+                    pipSize: "0.01",
+                    pipLabel: "Pip",
+                    basePipValue: 10,
+                    valueMode: "fixed_usd",
+                    quoteNote: "债券 CFD 常以小数点后第 2 位作为 1 点。",
+                    exampleText: "US10Y 从 110.25 变到 110.35 是 10 点。1 标准手价值变化 $100。",
+                    calculationHint: "债券类按 0.01 变动 = $10 / lot 的教学标准处理。"
+                }
+            ],
+            stocks: [
+                {
+                    symbol: "AAPL",
+                    displayName: "AAPL (苹果股票 CFD)",
+                    contractSize: "100 股",
+                    pipSize: "$0.01",
+                    pipLabel: "Pip",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "股票 CFD 1 手常按 100 股理解。",
+                    exampleText: "苹果股价从 200.00 到 201.00 是上涨 100 点。1 手价值变化 $100。",
+                    calculationHint: "股价每波动 $1.00，1 标准手价值变化 $100。"
+                },
+                {
+                    symbol: "TSLA",
+                    displayName: "TSLA (特斯拉股票 CFD)",
+                    contractSize: "100 股",
+                    pipSize: "$0.01",
+                    pipLabel: "Pip",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "股票 CFD 1 手常按 100 股理解。",
+                    exampleText: "TSLA 波动 25 点就是 $0.25。1 标准手对应 $25，0.50 手对应 $12.50。",
+                    calculationHint: "股价每波动 $1.00，1 标准手价值变化 $100。"
+                },
+                {
+                    symbol: "NVDA",
+                    displayName: "NVDA (英伟达股票 CFD)",
+                    contractSize: "100 股",
+                    pipSize: "$0.01",
+                    pipLabel: "Pip",
+                    basePipValue: 1,
+                    valueMode: "fixed_usd",
+                    quoteNote: "股票 CFD 1 手常按 100 股理解。",
+                    exampleText: "NVDA 每上涨 1 美分就是 1 点。上涨 $2.50 等于 250 点，1 手价值变化 $250。",
+                    calculationHint: "股价每波动 $1.00，1 标准手价值变化 $100。"
+                }
+            ]
+        };
+
+        const state = {
+            category: "forex",
+            symbol: "EURUSD",
+            lots: 0.01,
+            points: 10,
+            direction: "up"
+        };
+
+        const elements = {
+            category: document.getElementById("category"),
+            asset: document.getElementById("asset"),
+            lots: document.getElementById("lots"),
+            points: document.getElementById("points"),
+            directionUp: document.getElementById("direction-up"),
+            directionDown: document.getElementById("direction-down"),
+            directionCopy: document.getElementById("direction-copy"),
+            assetKindHint: document.getElementById("asset-kind-hint"),
+            pointLabelHint: document.getElementById("point-label-hint"),
+            statusPill: document.getElementById("status-pill"),
+            assetCount: document.getElementById("asset-count"),
+            specTitle: document.getElementById("spec-title"),
+            specContractSize: document.getElementById("spec-contract-size"),
+            specPipSize: document.getElementById("spec-pip-size"),
+            specPipValue: document.getElementById("spec-pip-value"),
+            specPipLabel: document.getElementById("spec-pip-label"),
+            formulaBox: document.getElementById("formula-box"),
+            resultCard: document.getElementById("result-card"),
+            resultTag: document.getElementById("result-tag"),
+            resultTitle: document.getElementById("result-title"),
+            resultAmount: document.getElementById("result-amount"),
+            resultSummary: document.getElementById("result-summary"),
+            exampleText: document.getElementById("example-text"),
+            referenceRate: document.getElementById("reference-rate")
+        };
+
+        function getCurrentAssets() {
+            return ASSET_DATABASE[state.category] || [];
+        }
+
+        function getCurrentAsset() {
+            return getCurrentAssets().find(function (asset) {
+                return asset.symbol === state.symbol;
+            });
+        }
+
+        function calculatePipValue(asset) {
+            if (!asset) {
+                return 0;
+            }
+
+            if (asset.valueMode === "jpy_to_usd") {
+                return asset.basePipValue / REFERENCE_USDJPY;
+            }
+
+            return asset.basePipValue;
+        }
+
+        function formatUsd(value, withSign) {
+            const absolute = Math.abs(value).toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+            if (!withSign) {
+                return "$" + absolute;
+            }
+            return (value >= 0 ? "+$" : "-$") + absolute;
+        }
+
+        function sanitizeNumber(rawValue, fallback) {
+            const numberValue = Number(rawValue);
+            if (!Number.isFinite(numberValue) || numberValue < 0) {
+                return fallback;
+            }
+            return numberValue;
+        }
+
+        function populateCategoryOptions() {
+            elements.category.innerHTML = CATEGORY_META.map(function (item) {
+                return '<option value="' + item.id + '">' + item.label + "</option>";
+            }).join("");
+            elements.category.value = state.category;
+        }
+
+        function populateAssetOptions() {
+            const assetOptions = getCurrentAssets();
+            elements.asset.innerHTML = assetOptions.map(function (asset) {
+                return '<option value="' + asset.symbol + '">' + asset.displayName + "</option>";
+            }).join("");
+
+            if (!assetOptions.some(function (asset) { return asset.symbol === state.symbol; })) {
+                state.symbol = assetOptions[0].symbol;
+            }
+
+            elements.asset.value = state.symbol;
+        }
+
+        function renderToggle() {
+            const isUp = state.direction === "up";
+            elements.directionUp.className = "toggle-btn" + (isUp ? " active-up" : "");
+            elements.directionDown.className = "toggle-btn" + (!isUp ? " active-down" : "");
+            elements.directionCopy.textContent = isUp
+                ? "当前按价格上升处理，结果显示为正值并使用绿色结果面板。"
+                : "当前按价格下降处理，结果显示为负值并使用红色结果面板。";
+        }
+
+        function renderSpecBoard(asset, pipValuePerLot) {
+            elements.specTitle.textContent = asset.displayName + " 规格";
+            elements.specContractSize.textContent = asset.contractSize;
+            elements.specPipSize.textContent = asset.pipSize;
+            elements.specPipValue.textContent = formatUsd(pipValuePerLot, false);
+            elements.specPipLabel.textContent = asset.pipLabel;
+            elements.assetKindHint.textContent = asset.quoteNote;
+            elements.pointLabelHint.textContent = "当前按 " + asset.pipLabel + " 口径输入";
+            elements.referenceRate.textContent = REFERENCE_USDJPY.toFixed(2);
+            elements.statusPill.textContent = asset.valueMode === "jpy_to_usd"
+                ? "JPY 折算模式"
+                : "固定 USD 点值";
+
+            const formulaLines = [
+                "<div><strong>规则说明：</strong>" + asset.calculationHint + "</div>",
+                "<div><strong>当前点值：</strong>" + formatUsd(pipValuePerLot, false) + " / 1手 / 1" + asset.pipLabel + "</div>"
+            ];
+
+            if (asset.valueMode === "jpy_to_usd") {
+                formulaLines.push(
+                    "<div><strong>折算方式：</strong><code>1000 JPY / " + REFERENCE_USDJPY.toFixed(2) + " = " +
+                    formatUsd(pipValuePerLot, false) + "</code></div>"
+                );
+            } else {
+                formulaLines.push("<div><strong>合约提示：</strong>" + asset.quoteNote + "</div>");
+            }
+
+            elements.formulaBox.innerHTML = formulaLines.join("");
+            elements.exampleText.textContent = asset.exampleText;
+        }
+
+        function renderResult(asset, pipValuePerLot) {
+            const lots = sanitizeNumber(elements.lots.value, 0);
+            const points = sanitizeNumber(elements.points.value, 0);
+            state.lots = lots;
+            state.points = points;
+
+            const absoluteValue = lots * points * pipValuePerLot;
+            const signedValue = state.direction === "up" ? absoluteValue : -absoluteValue;
+            const isUp = state.direction === "up";
+
+            elements.resultCard.className = "result-card " + (isUp ? "up" : "down");
+            elements.resultTag.textContent = isUp ? "UP MOVE" : "DOWN MOVE";
+            elements.resultTitle.textContent = isUp
+                ? "价格上升对应的美元价值变化"
+                : "价格下降对应的美元价值变化";
+            elements.resultAmount.textContent = formatUsd(signedValue, true);
+            elements.resultSummary.textContent =
+                "按 " + asset.displayName + " 的规格，" +
+                state.lots.toFixed(2).replace(/\.00$/, "") + " 手 × " +
+                state.points.toLocaleString("en-US") + " " + asset.pipLabel +
+                " × " + formatUsd(pipValuePerLot, false) +
+                " = " + formatUsd(absoluteValue, false) + "。";
+        }
+
+        function render() {
+            const asset = getCurrentAsset();
+            const pipValuePerLot = calculatePipValue(asset);
+            renderToggle();
+            renderSpecBoard(asset, pipValuePerLot);
+            renderResult(asset, pipValuePerLot);
+        }
+
+        function handleCategoryChange() {
+            state.category = elements.category.value;
+            state.symbol = getCurrentAssets()[0].symbol;
+            populateAssetOptions();
+            render();
+        }
+
+        function handleAssetChange() {
+            state.symbol = elements.asset.value;
+            render();
+        }
+
+        function bindEvents() {
+            elements.category.addEventListener("change", handleCategoryChange);
+            elements.asset.addEventListener("change", handleAssetChange);
+            elements.lots.addEventListener("input", render);
+            elements.points.addEventListener("input", render);
+            elements.directionUp.addEventListener("click", function () {
+                state.direction = "up";
+                render();
+            });
+            elements.directionDown.addEventListener("click", function () {
+                state.direction = "down";
+                render();
+            });
+        }
+
+        function updateAssetCount() {
+            const total = Object.keys(ASSET_DATABASE).reduce(function (sum, key) {
+                return sum + ASSET_DATABASE[key].length;
+            }, 0);
+            elements.assetCount.textContent = String(total);
+        }
+
+        function init() {
+            populateCategoryOptions();
+            populateAssetOptions();
+            bindEvents();
+            updateAssetCount();
+            render();
+        }
+
+        init();
+    </script>
+</body>
+</html>
